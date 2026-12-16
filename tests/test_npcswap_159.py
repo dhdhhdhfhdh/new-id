@@ -190,7 +190,8 @@ class Page(unittest.TestCase):
         for s in ('<h2>NPC swap</h2>', 'data-wd-exp', 'Experimental, not tested on a PS5.', 'Keep a backup of your save.',
                   'Who are you changing?', 'data-act="ns-who" data-who="lucia" aria-pressed="true"', 'data-act="ns-who" data-who="jason" aria-pressed="false"',
                   'Lucia now: her own look', 'Jason now: his own look', 'Who should Lucia look like?', 'data-ns-q', 'data-cl-part="face"',
-                  '<fold How it works>', 'id="ns-adv"', 'Advanced: Player model swap'):
+                  '<fold How it works>', 'class="ns-workspace"', '<aside class="ns-character-rail">', '<div class="ns-look-catalog">',
+                  'id="ns-adv"', 'Advanced: Player model swap'):
             self.assertIn(s, h, s)
         self.assertLess(h.index('Who should Lucia look like?'), h.index('id="ns-adv"'))   # Advanced is its own part, last
         self.assertNotIn('My Mods', h)
