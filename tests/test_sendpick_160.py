@@ -133,6 +133,7 @@ out.accepted = log.slice();
         # the card is in the Edit step though there's no save row (one save)
         self.assertIn('class="panel return-file"', first['view'])
         self.assertNotIn('aria-label="Choose a save"', first['view'])
+        self.assertNotIn('class="save-picker"', first['view'])
         # No in the confirm: nothing replaced, the file still waits with its edits
         self.assertEqual([x[0] for x in o['refused']], ['confirm'])
         self.assertIn('Manual save 2 (SARC0001) → Manual save 1: Mission of 0000', o['refused'][0][1])
@@ -183,6 +184,9 @@ out.target = env.returnTarget; out.slot = env.S.slot; out.picked = api_.returnPa
 log.length = 0; api_.click('attach-local', btn()); out.log = log.slice();
 ''')
         panel = o['first']['panel']
+        self.assertIn('class="save-picker"', o['first']['view'])
+        self.assertIn('<h2 id="save-picker-h">Choose a save</h2>', o['first']['view'])
+        self.assertIn('aria-label="Choose a save"', o['first']['view'])
         self.assertIsNone(o['first']['target'])
         self.assertIn('Choose the save your file replaces below.', panel)
         self.assertIn('<span>Choose a save below.</span>', panel)

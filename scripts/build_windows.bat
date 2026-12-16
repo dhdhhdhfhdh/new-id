@@ -1,8 +1,9 @@
 @echo off
-rem Builds build_out\dist\IdentityTheft\IdentityTheft.exe. Needs: pip install -r requirements.txt pyinstaller
+rem Builds console-based IdentityTheft executables with the branded startup screen.
+rem Needs: pip install -r requirements.txt pyinstaller
 cd /d "%~dp0.."
 set ROOT=%CD%
-python -m PyInstaller "%ROOT%\engine\main.py" --name IdentityTheft --noconsole --onedir --noconfirm --clean ^
+python -m PyInstaller "%ROOT%\engine\main.py" --name IdentityTheft --onedir --noconfirm --clean ^
   --icon "%ROOT%\assets\icon.ico" ^
   --distpath "%ROOT%\build_out\dist" --workpath "%ROOT%\build_out\work" --specpath "%ROOT%\build_out" ^
   --paths "%ROOT%\engine" ^
@@ -17,7 +18,7 @@ python -m PyInstaller "%ROOT%\engine\main.py" --name IdentityTheft --noconsole -
   --collect-all cryptography --collect-all psutil
 
 rem Also build a standalone executable. The onedir build above remains useful for debugging and updates.
-python -m PyInstaller "%ROOT%\engine\main.py" --name IdentityTheft --noconsole --onefile --noconfirm --clean ^
+python -m PyInstaller "%ROOT%\engine\main.py" --name IdentityTheft --onefile --noconfirm --clean ^
   --icon "%ROOT%\assets\icon.ico" ^
   --distpath "%ROOT%\build_out\dist-onefile" --workpath "%ROOT%\build_out\work-onefile" --specpath "%ROOT%\build_out" ^
   --paths "%ROOT%\engine" ^

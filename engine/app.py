@@ -21,6 +21,7 @@ import models3d
 import pagecheck
 import assetgrant
 import keepawake
+import startup_console
 
 MAX_RECOVERY = 32 * 1024 * 1024
 # secapp-160: the largest request body taken at all (the biggest upload is encsave.MAX_UPLOAD, 192 MiB), and the largest
@@ -11532,12 +11533,21 @@ def say_log(msg):
         pass
 
 
+def startup_status(key, state, detail):
+    if startup_console.active():
+        startup_console.status(key, state, detail)
+
+
 def main():
     url = 'http://%s:%d' % (BIND if BIND not in ('', '0.0.0.0') else '127.0.0.1', PORT)
     open_ui = (DESKTOP or '--open' in sys.argv) and not os.environ.get('SAVEGARAGE_NO_BROWSER')
     if already_running():                       # already running: just open the page again
+        startup_status('service', 'READY', 'Save service is already running')
         if open_ui:
-            open_browser(url)
+            startup_status('window', 'OPEN', 'Opening the editor')
+            opened = open_browser(url)
+            startup_status('window', 'READY' if opened else 'CHECK',
+                           'Editor opened' if opened else 'Open the editor in your browser')
         return
     DATA.mkdir(parents=True, exist_ok=True)
     if privports.sudo_owner():                  # started with sudo (#374): what it makes stays the user's
@@ -11559,7 +11569,10 @@ def main():
         faulthandler.cancel_dump_traceback_later()
     except Exception:
         pass
-    print('Save Garage running: ' + url, flush=True)
+    if startup_console.active():
+        startup_status('service', 'READY', 'Save service is ready')
+    else:
+        print('Save Garage running: ' + url, flush=True)
     pagecheck.problems(UI, fresh=True, say=say_log)     # the page's own files missing: said in the log at once
     if DEV_KEY:
         print('Using the worker key in %s (development and tests only).' % garlic.DEV_KEY_ENV, flush=True)
@@ -11568,7 +11581,12 @@ def main():
     elif DESKTOP and (MAC or os.name == 'nt'):     # desktop builds: quit when the page has been gone a while
         threading.Thread(target=idle_watch, daemon=True).start()
     if open_ui:
-        open_browser(url)
+        startup_status('window', 'OPEN', 'Opening the editor')
+        opened = open_browser(url)
+        startup_status('window', 'READY' if opened else 'CHECK',
+                       'Editor opened' if opened else 'Open the editor in your browser')
+    else:
+        startup_status('window', 'OPTIONAL', 'Browser opening is disabled')
     UPDATER.start()
     AWAKE.enable()                              # awake-161: from now on a job keeps the computer from sleeping
     ACCOUNT_INFO['live'] = True
