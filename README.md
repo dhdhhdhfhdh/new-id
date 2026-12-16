@@ -17,6 +17,7 @@ scripts\build_windows.bat
 ```
 
 The one-folder build is at `build_out\dist\IdentityTheft\IdentityTheft.exe`; distribute the entire folder.
+The standalone build is at `build_out\dist-onefile\IdentityTheft.exe`.
 The detailed documentation below is inherited from Save Garage and its release/download links refer to that upstream
 project, not to Identity Theft. GPL-3.0 source, notices, and credits are retained in this repository.
 
