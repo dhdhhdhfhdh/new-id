@@ -88,7 +88,13 @@ if __name__ == '__main__':
     else:
         _options(sys.argv[1:])
         stack_dump_later()
+        import startup_console
+        startup_console.start(BASE)
         import bootstrap                # installs an update downloaded earlier, before the app's modules load
         bootstrap.run(BASE)
         import app
+        if startup_console.active():
+            keys_ready = app.xbox_keys() is not None
+            startup_console.status('keys', 'READY' if keys_ready else 'OPTIONAL',
+                                   'Configured' if keys_ready else 'Not configured; Xbox imports stay optional')
         app.main()
