@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { saveFixtures, type SaveRow } from "./fixtures";
+import { Viewer3D } from "./Viewer3D";
 
 type Step = 0 | 1 | 2 | 3;
 type Protagonist = "Lucia" | "Jason";
@@ -31,6 +32,7 @@ export function App() {
   const [complexion, setComplexion] = useState(4);
   const [exporter, setExporter] = useState("Standard JSAV ZIP");
   const [exportStatus, setExportStatus] = useState("");
+  const [viewerOpen, setViewerOpen] = useState(false);
 
   const editCount = Object.values(queue).filter(Boolean).length;
   const summaryParts = useMemo(
@@ -156,6 +158,7 @@ export function App() {
               queueCharacter={queueCharacter}
               complexion={complexion}
               setComplexion={setComplexion}
+              openViewer={() => setViewerOpen(true)}
             />
           )}
           {step === 2 && (
@@ -193,6 +196,16 @@ export function App() {
           </div>
         </footer>
       </section>
+      {viewerOpen && (
+        <Viewer3D
+          protagonist={activeProtagonist}
+          onClose={() => setViewerOpen(false)}
+          onQueue={() => {
+            queueCharacter("Selected style");
+            setViewerOpen(false);
+          }}
+        />
+      )}
     </main>
   );
 }
@@ -251,6 +264,7 @@ function AppearanceScreen(props: {
   queueCharacter: (character: string) => void;
   complexion: number;
   setComplexion: (value: number) => void;
+  openViewer: () => void;
 }) {
   const modeLabels: { key: AppearanceMode; label: string }[] = [
     { key: "Keep", label: "Keep current look" },
@@ -338,7 +352,7 @@ function AppearanceScreen(props: {
                 ))}
               </div>
               <p className="helper">Unselected parts keep the save&apos;s current look. Available parts are unknown until a catalog is loaded.</p>
-              <button className="outline-button" disabled>Model &amp; styles</button>
+              <button className="outline-button" onClick={props.openViewer}>Model &amp; styles</button>
             </aside>
           </div>
         ) : props.mode === "Restore" ? (
