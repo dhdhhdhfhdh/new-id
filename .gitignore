@@ -6,6 +6,7 @@ __pycache__/
 *.pyc
 *.spec
 .venv/
+core/node_modules/
 .DS_Store
 # research notes, scratch work and save data never belong in this repo
 research*/
