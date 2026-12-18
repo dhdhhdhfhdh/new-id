@@ -11,6 +11,7 @@
     "dist": "npm run build && electron-builder"
   },
   "dependencies": {
+    "@tanstack/react-virtual": "^3.15.3",
     "jszip": "^3.10.1",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
@@ -40,13 +41,22 @@
       "package.json"
     ],
     "win": {
-      "target": ["nsis", "zip"]
+      "target": [
+        "nsis",
+        "zip"
+      ]
     },
     "mac": {
-      "target": ["dmg", "zip"]
+      "target": [
+        "dmg",
+        "zip"
+      ]
     },
     "linux": {
-      "target": ["AppImage", "tar.gz"]
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ]
     }
   }
 }

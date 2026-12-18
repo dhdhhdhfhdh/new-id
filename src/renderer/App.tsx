@@ -1,6 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { saveFixtures, type SaveRow } from "./fixtures";
 import { Viewer3D } from "./Viewer3D";
+import { StandardJsavZipExporter } from "./exporters";
+import { validateCatalogue, type CharacterRecord } from "../../core/src/index.js";
+import { useVirtualizer } from "@tanstack/react-virtual";
 
 type Step = 0 | 1 | 2 | 3;
 type Protagonist = "Lucia" | "Jason";
@@ -33,6 +36,9 @@ export function App() {
   const [exporter, setExporter] = useState("Standard JSAV ZIP");
   const [exportStatus, setExportStatus] = useState("");
   const [viewerOpen, setViewerOpen] = useState(false);
+  const [catalogStatus, setCatalogStatus] = useState("No catalog loaded");
+  const [catalogue, setCatalogue] = useState<CharacterRecord[]>([]);
+  const [modelFolderStatus, setModelFolderStatus] = useState("Procedural mannequin");
 
   const editCount = Object.values(queue).filter(Boolean).length;
   const summaryParts = useMemo(
@@ -43,6 +49,12 @@ export function App() {
   async function chooseSource() {
     const paths = await window.saveLooks?.chooseSource();
     if (!paths?.length) return;
+    let bytes: number[] | undefined;
+    try {
+      bytes = await window.saveLooks?.readFile(paths[0]!);
+    } catch {
+      bytes = undefined;
+    }
     setSelectedSave({
       name: paths[0]!.split(/[\\/]/).pop() ?? "Chosen save",
       slot: "SARC0014",
@@ -50,7 +62,29 @@ export function App() {
       saved: "Selected now",
       progress: 67,
       status: "Ready",
+      bytes,
     });
+  }
+
+  async function loadCatalogue() {
+    const filePath = await window.saveLooks?.chooseCatalogue();
+    if (!filePath) return;
+    try {
+      const bytes = await window.saveLooks?.readFile(filePath);
+      const parsed = JSON.parse(new TextDecoder().decode(Uint8Array.from(bytes ?? []))) as unknown;
+      const result = validateCatalogue(parsed);
+      setCatalogue(result.records);
+      setCatalogStatus(result.mismatches.length
+        ? `${result.records.length} records · ${result.mismatches.length} hash mismatch(es)`
+        : `${result.records.length} records loaded`);
+    } catch (error) {
+      setCatalogStatus(error instanceof Error ? error.message : "Catalogue could not be loaded");
+    }
+  }
+
+  async function chooseModelFolder() {
+    const folder = await window.saveLooks?.chooseModelFolder();
+    if (folder) setModelFolderStatus(folder);
   }
 
   function queueCharacter(character: string) {
@@ -82,11 +116,20 @@ export function App() {
       setExportStatus("Export cancelled.");
       return;
     }
-    const zipBytes = new TextEncoder().encode(
-      JSON.stringify({ original: selectedSave.name, experimental: true, queue }),
-    );
-    await window.saveLooks?.writeFile(destination, Array.from(zipBytes));
-    setExportStatus(`Copy written to ${destination}`);
+    if (!selectedSave.bytes?.length) {
+      setExportStatus("No source save bytes loaded. Choose a single decrypted save file first.");
+      return;
+    }
+    try {
+      const zipBytes = await new StandardJsavZipExporter().exportCopy(
+        selectedSave.name,
+        Uint8Array.from(selectedSave.bytes),
+      );
+      await window.saveLooks?.writeFile(destination, Array.from(zipBytes));
+      setExportStatus(`Copy written to ${destination}`);
+    } catch (error) {
+      setExportStatus(error instanceof Error ? error.message : "Export refused.");
+    }
   }
 
   return (
@@ -159,6 +202,11 @@ export function App() {
               complexion={complexion}
               setComplexion={setComplexion}
               openViewer={() => setViewerOpen(true)}
+              catalogStatus={catalogStatus}
+              catalogue={catalogue}
+              loadCatalogue={loadCatalogue}
+              chooseModelFolder={chooseModelFolder}
+              modelFolderStatus={modelFolderStatus}
             />
           )}
           {step === 2 && (
@@ -207,6 +255,75 @@ export function App() {
         />
       )}
     </main>
+  );
+}
+
+function VirtualCatalogue({ records, search, active, onChoose }: {
+  records: CharacterRecord[];
+  search: string;
+  active: Protagonist;
+  onChoose: (character: string) => void;
+}) {
+  const parentRef = useRef<HTMLDivElement>(null);
+  const [favorites, setFavorites] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("save-where-looks:favorites") ?? "[]") as string[];
+    } catch {
+      return [];
+    }
+  });
+  const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return records.filter((record) => {
+      if (active === "Lucia" && record.bodyType === "male") return false;
+      if (active === "Jason" && record.bodyType === "female") return false;
+      return !query || record.name.toLowerCase().includes(query);
+    }).sort((left, right) => left.name.localeCompare(right.name));
+  }, [records, search, active]);
+  const virtualizer = useVirtualizer({
+    count: filtered.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 48,
+    overscan: 8,
+  });
+
+  function toggleFavorite(name: string) {
+    setFavorites((current) => {
+      const next = current.includes(name)
+        ? current.filter((item) => item !== name)
+        : [...current, name];
+      localStorage.setItem("save-where-looks:favorites", JSON.stringify(next));
+      return next;
+    });
+  }
+
+  return (
+    <div className="virtual-catalog" ref={parentRef}>
+      <div className="virtual-catalog-spacer" style={{ height: virtualizer.getTotalSize() }}>
+        {virtualizer.getVirtualItems().map((virtualRow) => {
+          const record = filtered[virtualRow.index]!;
+          return (
+            <div
+              className="catalog-row"
+              key={record.name}
+              style={{ transform: `translateY(${virtualRow.start}px)` }}
+              role="button"
+              tabIndex={0}
+              onClick={() => onChoose(record.name)}
+              onKeyDown={(event) => { if (event.key === "Enter") onChoose(record.name); }}
+            >
+              <span className="catalog-character">{record.name}</span>
+              <button
+                className={`favorite-star ${favorites.includes(record.name) ? "active" : ""}`}
+                aria-label={`Favorite ${record.name}`}
+                onClick={(event) => { event.stopPropagation(); toggleFavorite(record.name); }}
+              >★</button>
+              <span>{record.availableParts.map((part) => part[0]?.toUpperCase()).join(" / ")}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -265,6 +382,11 @@ function AppearanceScreen(props: {
   complexion: number;
   setComplexion: (value: number) => void;
   openViewer: () => void;
+  catalogStatus: string;
+  catalogue: CharacterRecord[];
+  loadCatalogue: () => void;
+  chooseModelFolder: () => void;
+  modelFolderStatus: string;
 }) {
   const modeLabels: { key: AppearanceMode; label: string }[] = [
     { key: "Keep", label: "Keep current look" },
@@ -316,6 +438,7 @@ function AppearanceScreen(props: {
                 <input aria-label="Search characters" placeholder="Search characters" value={props.search} onChange={(event) => props.setSearch(event.target.value)} />
                 <button>Sort A-Z</button><button className="star-button">☆ Favorites</button>
                 <label><input type="checkbox" /> Catalog only</label>
+                <button onClick={props.loadCatalogue}>Load catalogue</button>
               </div>
               <div className="filter-row">
                 <select aria-label="Model type"><option>Model type</option></select>
@@ -327,10 +450,20 @@ function AppearanceScreen(props: {
               <div className="shown-count">0 / 0 shown</div>
               <label className="body-toggle"><input type="checkbox" /> {props.active === "Jason" ? "Female characters for Jason" : "Male characters for Lucia"}</label>
               <label className="body-toggle"><input type="checkbox" /> Enable Animals</label>
-              <div className="catalog-empty">
-                <strong>No catalog loaded</strong>
-                <span>Choose a user-supplied catalogue JSON in the next step.</span>
-              </div>
+              {props.catalogue.length ? (
+                <VirtualCatalogue
+                  records={props.catalogue}
+                  search={props.search}
+                  active={props.active}
+                  onChoose={props.queueCharacter}
+                />
+              ) : (
+                <div className="catalog-empty">
+                  <strong>{props.catalogStatus}</strong>
+                  <span>Choose a user-supplied catalogue JSON.</span>
+                </div>
+              )}
+              <button className="setup-model-button" onClick={props.chooseModelFolder}>Local GLB folder: {props.modelFolderStatus}</button>
             </div>
             <aside className="character-detail">
               <div className="initial-avatar">--</div>

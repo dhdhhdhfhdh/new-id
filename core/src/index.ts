@@ -17,3 +17,12 @@ export {
   type JsavEntry,
   type ParsedJsav,
 } from "./jsav.js";
+export {
+  jenkinsOneAtATime,
+  validateCatalogue,
+  type BodyType,
+  type CatalogueValidation,
+  type CharacterRecord,
+  type Confirmation,
+  type Part,
+} from "./catalogue.js";

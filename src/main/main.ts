@@ -31,6 +31,25 @@ ipcMain.handle("dialog:chooseSource", async () => {
     properties: ["openFile", "openDirectory", "multiSelections"],
     filters: [{ name: "Save files", extensions: ["zip", "sav", "jsav", "bin"] }],
   });
+
+  ipcMain.handle("dialog:chooseCatalogue", async () => {
+    const result = await dialog.showOpenDialog({
+      title: "Choose a character catalogue JSON",
+      properties: ["openFile"],
+      filters: [{ name: "Catalogue JSON", extensions: ["json"] }],
+    });
+    if (result.canceled) return null;
+    return result.filePaths[0] ?? null;
+  });
+
+  ipcMain.handle("dialog:chooseModelFolder", async () => {
+    const result = await dialog.showOpenDialog({
+      title: "Choose a local GLB model folder",
+      properties: ["openDirectory"],
+    });
+    if (result.canceled) return null;
+    return result.filePaths[0] ?? null;
+  });
   if (result.canceled) return null;
   return result.filePaths;
 });
