@@ -2,6 +2,7 @@
 data/
 build_out/
 dist/
+release/
 __pycache__/
 *.pyc
 *.spec
